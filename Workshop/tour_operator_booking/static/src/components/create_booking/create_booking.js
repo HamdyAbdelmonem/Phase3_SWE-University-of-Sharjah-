@@ -69,6 +69,14 @@ export class CreateBooking extends Component {
             companyId: false,
             companyName: "",
             currencyCode: "",
+            currencyOptions: [],
+            baseCurrency: null,
+            currencyCountryId: null,
+            currencyQuery: "",
+            currencyPickerOpen: false,
+            currencyRateDate: "",
+            currencyLoading: false,
+            currencyError: "",
 
             customers: [],
             packages: [],
@@ -151,9 +159,10 @@ export class CreateBooking extends Component {
             }
 
             await Promise.all([
-                this.loadPackages(),
-                this.searchCustomers(),
-            ]);
+    this.loadPackages(),
+    this.searchCustomers(),
+    this.loadCurrencyOptions(),
+]);
 
         } catch (error) {
 
@@ -558,6 +567,248 @@ export class CreateBooking extends Component {
     // =====================================================
     // LIVE PRICING SUMMARY
     // =====================================================
+
+        // =====================================================
+    // NEXUS MULTI-CURRENCY SELECTION
+    // =====================================================
+
+    async loadCurrencyOptions() {
+
+        this.state.currencyLoading = true;
+        this.state.currencyError = "";
+
+        try {
+
+            const result = await this.orm.call(
+                BOOKING_MODEL,
+                "get_currency_options",
+                []
+            );
+
+            if (result.company_id !== this.state.companyId) {
+
+                throw new Error(
+                    "Currency configuration does not match the booking company."
+                );
+
+            }
+
+            this.state.currencyOptions = result.options || [];
+
+            this.state.baseCurrency = result.base_currency;
+
+            this.state.currencyRateDate = result.as_of || "";
+
+        } catch (error) {
+
+            this.state.currencyOptions = [];
+
+            this.state.currencyError =
+                "Currency conversion is currently unavailable. " +
+                "Company currency pricing remains available.";
+
+            console.error(
+                "Unable to load Nexus currencies.",
+                error
+            );
+
+        } finally {
+
+            this.state.currencyLoading = false;
+
+        }
+    }
+
+    get selectedCurrencyOption() {
+
+        const options = this.state.currencyOptions;
+
+        const selected = options.find(
+            option =>
+                option.country_id ===
+                this.state.currencyCountryId &&
+                option.available
+        );
+
+        if (selected) {
+            return selected;
+        }
+
+        const baseCode = this.state.currencyCode;
+
+        return options.find(
+            option =>
+                option.code === baseCode &&
+                option.country_code === "US" &&
+                option.available
+        ) || options.find(
+            option =>
+                option.code === baseCode &&
+                option.available
+        ) || this.state.baseCurrency || {
+            code: baseCode,
+            currency_name: baseCode,
+            rate: 1,
+            decimal_places: 2,
+            rounding: 0.01,
+            available: true,
+        };
+    }
+
+    get filteredCurrencyOptions() {
+
+        const query =
+            this.state.currencyQuery.trim().toLowerCase();
+
+        return this.state.currencyOptions.filter(option => {
+
+            if (!query) {
+                return true;
+            }
+
+            const searchable = [
+                option.country_name,
+                option.country_code,
+                option.currency_name,
+                option.code,
+            ].join(" ").toLowerCase();
+
+            return searchable.includes(query);
+
+        }).sort((a, b) => {
+
+            if (a.available !== b.available) {
+                return a.available ? -1 : 1;
+            }
+
+            return a.country_name.localeCompare(
+                b.country_name
+            );
+
+        });
+    }
+
+    toggleCurrencyPicker() {
+
+        if (this.state.busy || this.isLocked) {
+            return;
+        }
+
+        this.state.currencyPickerOpen =
+            !this.state.currencyPickerOpen;
+
+        this.state.currencyQuery = "";
+    }
+
+    onCurrencySearch(event) {
+
+        this.state.currencyQuery =
+            event.target.value;
+
+    }
+
+    selectCurrency(option) {
+
+        if (
+            this.state.busy ||
+            this.isLocked ||
+            !option.available
+        ) {
+            return;
+        }
+
+        this.state.currencyCountryId =
+            option.country_id;
+
+        this.state.currencyPickerOpen = false;
+        this.state.currencyQuery = "";
+
+    }
+
+    get selectedCurrencyCode() {
+
+        return this.selectedCurrencyOption.code ||
+            this.state.currencyCode;
+
+    }
+
+    get selectedExchangeRate() {
+
+        return this.selectedCurrencyOption.rate;
+
+    }
+    get formattedExchangeRate() {
+
+    const rate = this.selectedExchangeRate;
+
+    if (!Number.isFinite(rate)) {
+        return "—";
+    }
+
+    return rate.toFixed(6)
+        .replace(/0+$/, "")
+        .replace(/\.$/, "");
+
+}
+
+    get hasCurrencyConversion() {
+
+        return (
+            this.selectedCurrencyCode !==
+            this.state.currencyCode &&
+            Number.isFinite(this.selectedExchangeRate) &&
+            this.selectedExchangeRate > 0
+        );
+
+    }
+
+    get convertedUnitPrice() {
+
+        return this.unitPrice *
+            this.selectedExchangeRate;
+
+    }
+
+    get convertedTotalPrice() {
+
+        return this.totalPrice *
+            this.selectedExchangeRate;
+
+    }
+
+    formatConvertedMoney(amount) {
+
+        const currency = this.selectedCurrencyOption;
+
+        const precision =
+            Number(currency.decimal_places ?? 2);
+
+        const rounding =
+            Number(currency.rounding || 0.01);
+
+        const value =
+            Math.round(Number(amount || 0) / rounding) *
+            rounding;
+
+        try {
+
+            return new Intl.NumberFormat(
+                undefined,
+                {
+                    style: "currency",
+                    currency: currency.code,
+                    currencyDisplay: "code",
+                    minimumFractionDigits: precision,
+                    maximumFractionDigits: precision,
+                }
+            ).format(value);
+
+        } catch (error) {
+
+            return `${currency.code} ${value.toFixed(precision)}`;
+
+        }
+    }
 
     get unitPrice() {
 
@@ -1322,6 +1573,9 @@ export class CreateBooking extends Component {
         this.state.guests = 1;
         this.state.source = "direct";
         this.state.draft = null;
+        this.state.currencyCountryId = null;
+        this.state.currencyQuery = "";
+        this.state.currencyPickerOpen = false;
 
         this.invalidateAvailability();
 

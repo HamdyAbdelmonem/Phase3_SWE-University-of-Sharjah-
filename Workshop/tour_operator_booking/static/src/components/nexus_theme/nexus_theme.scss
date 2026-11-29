@@ -1544,3 +1544,83 @@ html[data-nexus-theme="dark"] {
     }
 
 }
+/* =========================================================
+   NEXUS GLOBAL DARK MODE - NOTIFICATIONS AND BOOKING SOURCE
+   ========================================================= */
+
+html[data-nexus-theme="dark"] {
+
+    /* Global Odoo notification messages */
+
+    .o_notification {
+
+        background-color: var(--nexus-surface) !important;
+        color: var(--nexus-text) !important;
+
+        > .w-100 {
+
+            background-color: var(--nexus-surface) !important;
+            border-color: var(--nexus-border) !important;
+
+        }
+
+        .o_notification_body,
+        .o_notification_content,
+        .o_notification_title {
+
+            color: var(--nexus-text) !important;
+
+        }
+
+        .o_notification_close {
+
+            filter: invert(1);
+            opacity: 0.8;
+
+            &:hover {
+
+                opacity: 1;
+
+            }
+
+        }
+
+        .o_notification_buttons .btn-link {
+
+            color: var(--nexus-green) !important;
+
+        }
+
+    }
+
+    /* Selected booking source - Direct and OTA */
+
+    .cb_page {
+
+        .cb_source_option.selected {
+
+            background-color: var(--nexus-green-bg) !important;
+            border-color: var(--nexus-green) !important;
+
+            color: #ffffff !important;
+
+            strong,
+            b,
+            span,
+            i {
+
+                color: #ffffff !important;
+
+            }
+
+            small {
+
+                color: var(--nexus-muted) !important;
+
+            }
+
+        }
+
+    }
+
+}
