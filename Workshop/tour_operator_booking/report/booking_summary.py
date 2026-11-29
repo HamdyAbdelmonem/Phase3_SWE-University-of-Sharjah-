@@ -1,4 +1,3 @@
-
 from odoo import api, models
 
 
@@ -59,4 +58,5 @@ class BookingSummaryReport(models.AbstractModel):
             "confirmed_revenue": confirmed_revenue,
 
             "company": self.env.company,
+            "currency_id": self.env.company.currency_id,
         }
