@@ -33,12 +33,14 @@ class BookingSummaryReport(models.AbstractModel):
             confirmed.mapped("number_of_guests")
         )
 
-        total_booking_value = sum(
-            bookings.mapped("total_price")
+           total_booking_value = sum(
+                float(booking.total_price or 0.0)
+                for booking in bookings
         )
 
-        confirmed_revenue = sum(
-            confirmed.mapped("total_price")
+            confirmed_revenue = sum(
+                 float(booking.total_price or 0.0)
+                for booking in confirmed
         )
 
         return {
