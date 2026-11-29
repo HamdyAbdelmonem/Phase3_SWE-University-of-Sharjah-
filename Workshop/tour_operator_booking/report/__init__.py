@@ -1,1 +1,1 @@
-from . import bookingg_summary
+from . import booking_summary
