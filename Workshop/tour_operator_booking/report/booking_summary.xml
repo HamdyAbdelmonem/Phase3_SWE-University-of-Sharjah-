@@ -17,7 +17,7 @@
 
         <t t-call="web.html_container">
 
-            <t t-set="company" t-value="company"/>
+            <t t-set="company" t-value="env.company"/>
 
             <t t-call="web.external_layout">
 
@@ -70,7 +70,7 @@
                                 <td><strong>Total Booking Value</strong></td>
                                 <td>
                                     <span t-out="total_booking_value"
-                                          t-options="{'widget': 'monetary', 'display_currency': company.currency_id}"/>
+                                          t-options="{'widget': 'monetary', 'display_currency': currency_id}"/>
                                 </td>
                             </tr>
 
@@ -78,7 +78,7 @@
                                 <td><strong>Confirmed Booking Revenue</strong></td>
                                 <td>
                                     <span t-out="confirmed_revenue"
-                                          t-options="{'widget': 'monetary', 'display_currency': company.currency_id}"/>
+                                          t-options="{'widget': 'monetary', 'display_currency': currency_id}"/>
                                 </td>
                             </tr>
                         </tbody>
