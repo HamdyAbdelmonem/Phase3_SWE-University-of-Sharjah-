@@ -1507,3 +1507,40 @@ html[data-nexus-theme="dark"] {
     }
 
 }
+/* =========================================================
+   NEXUS GLOBAL DARK MODE - NATIVE DROPDOWN FIX
+   ========================================================= */
+
+html[data-nexus-theme="dark"] {
+
+    select {
+
+        color-scheme: dark;
+
+    }
+
+    select option,
+    select optgroup {
+
+        background-color: #1e293b !important;
+
+        color: #f1f5f9 !important;
+
+    }
+
+    select option:disabled,
+    select optgroup:disabled {
+
+        color: #94a3b8 !important;
+
+    }
+
+    select option:checked {
+
+        background-color: #103b32 !important;
+
+        color: #f1f5f9 !important;
+
+    }
+
+}
