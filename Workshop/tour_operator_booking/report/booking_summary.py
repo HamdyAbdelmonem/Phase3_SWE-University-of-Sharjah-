@@ -1,3 +1,4 @@
+
 from odoo import api, models
 
 
@@ -8,13 +9,11 @@ class BookingSummaryReport(models.AbstractModel):
     @api.model
     def _get_report_values(self, docids, data=None):
 
-        
         bookings = self.env["tour.operator.booking"].search(
             [("company_id", "=", self.env.company.id)],
             order="id desc"
         )
 
-       
         confirmed = bookings.filtered(
             lambda booking: booking.state == "confirmed"
         )
@@ -33,14 +32,14 @@ class BookingSummaryReport(models.AbstractModel):
             confirmed.mapped("number_of_guests")
         )
 
-           total_booking_value = sum(
-                float(booking.total_price or 0.0)
-                for booking in bookings
+        total_booking_value = sum(
+            float(booking.total_price or 0.0)
+            for booking in bookings
         )
 
-            confirmed_revenue = sum(
-                 float(booking.total_price or 0.0)
-                for booking in confirmed
+        confirmed_revenue = sum(
+            float(booking.total_price or 0.0)
+            for booking in confirmed
         )
 
         return {
