@@ -163,6 +163,165 @@ class TourBooking(models.Model):
     def _require_booking_staff(self):
         if not self.env.user.has_group("tour_operator_booking.group_booking_staff"):
             raise AccessError(_("Only Booking Staff or Managers may manage bookings."))
+        # =====================================================
+    # NEXUS MULTI-CURRENCY ENGINE
+    # =====================================================
+
+    @api.model
+    def get_currency_options(self):
+
+        from math import isfinite
+
+        self._require_booking_staff()
+        self.check_access("read")
+
+        company = self.env.company
+        base_currency = company.currency_id
+        today = fields.Date.context_today(self)
+
+        CurrencyRate = self.env["res.currency.rate"].sudo()
+
+        countries = self.env["res.country"].search(
+            [("currency_id", "!=", False)],
+            order="name asc, id asc",
+        )
+
+        currency_cache = {}
+
+        # Find an effective rate, preferring the company's
+        # own rate over a globally configured rate.
+
+        def find_effective_rate(currency):
+
+            domain = [
+                ("currency_id", "=", currency.id),
+                ("name", "<=", today),
+            ]
+
+            rate = CurrencyRate.search(
+                domain + [
+                    ("company_id", "=", company.root_id.id),
+                ],
+                order="name desc, id desc",
+                limit=1,
+            )
+
+            if not rate:
+
+                rate = CurrencyRate.search(
+                    domain + [
+                        ("company_id", "=", False),
+                    ],
+                    order="name desc, id desc",
+                    limit=1,
+                )
+
+            return rate
+
+        base_rate = find_effective_rate(base_currency)
+
+        # Prevent the conversion engine from accidentally
+        # using a future-dated base currency rate.
+
+        base_has_future_rate = (
+            not base_rate
+            and bool(
+                CurrencyRate.search_count([
+                    ("currency_id", "=", base_currency.id),
+                    ("company_id", "in", [
+                        False,
+                        company.root_id.id,
+                    ]),
+                    ("name", ">", today),
+                ])
+            )
+        )
+
+        def currency_information(currency):
+
+            if currency.id in currency_cache:
+
+                return currency_cache[currency.id]
+
+            information = {
+                "currency_id": currency.id,
+                "code": currency.name,
+                "currency_name": currency.full_name or currency.name,
+                "symbol": currency.symbol,
+                "decimal_places": currency.decimal_places,
+                "rounding": currency.rounding,
+                "active": currency.active,
+                "available": False,
+                "rate": None,
+                "rate_date": False,
+            }
+
+            # The company currency always converts to
+            # itself using a rate of 1.
+
+            if currency == base_currency:
+
+                information.update({
+                    "available": True,
+                    "rate": 1.0,
+                })
+
+            elif currency.active and not base_has_future_rate:
+
+                effective_rate = find_effective_rate(currency)
+
+                if effective_rate:
+
+                    rate = base_currency._get_conversion_rate(
+                        base_currency,
+                        currency,
+                        company=company,
+                        date=today,
+                    )
+
+                    if isfinite(rate) and rate > 0:
+
+                        information.update({
+                            "available": True,
+                            "rate": rate,
+                            "rate_date": fields.Date.to_string(
+                                effective_rate.name
+                            ),
+                        })
+
+            currency_cache[currency.id] = information
+
+            return information
+
+        # Build the list of countries, their currencies
+        # and Odoo's locally stored flag images.
+
+        options = []
+
+        for country in countries:
+
+            currency = country.currency_id
+
+            information = currency_information(currency)
+
+            options.append({
+                **information,
+                "country_id": country.id,
+                "country_name": country.name,
+                "country_code": country.code,
+                "flag_url": country.image_url or False,
+            })
+
+        return {
+            "company_id": company.id,
+            "base_currency": currency_information(base_currency),
+            "base_rate_date": (
+                fields.Date.to_string(base_rate.name)
+                if base_rate else False
+            ),
+            "as_of": fields.Date.to_string(today),
+            "options": options,
+        }
 
     def action_check_availability(self):
         self.ensure_one()
