@@ -22,6 +22,7 @@ const SCHEDULE_FIELDS = [
     "company_id",
     "package_id",
     "driver_id",
+    "guide_id",
     "vehicle_id",
     "start_datetime",
     "end_datetime",
@@ -30,6 +31,12 @@ const SCHEDULE_FIELDS = [
     "available_seats",
     "state",
 ];
+
+const ASSIGNMENTS = {
+    driver: "driver_id",
+    guide: "guide_id",
+    vehicle: "vehicle_id",
+};
 
 const PACKAGE_COLORS = [
     { background: "#dcfce7", text: "#047857", border: "#10b981" },
@@ -75,6 +82,7 @@ export class TourScheduling extends Component {
 
             selectedId: false,
             driverId: "",
+            guideId: "",
             vehicleId: "",
 
             checkingConflicts: false,
@@ -711,6 +719,8 @@ export class TourScheduling extends Component {
             ? String(schedule.driver_id[0])
             : "";
 
+        this.state.guideId = String(schedule.guide_id?.[0] || "");
+
         this.state.vehicleId = schedule.vehicle_id
             ? String(schedule.vehicle_id[0])
             : "";
@@ -723,6 +733,7 @@ export class TourScheduling extends Component {
 
         this.state.selectedId = false;
         this.state.driverId = "";
+        this.state.guideId = "";
         this.state.vehicleId = "";
 
         this.state.conflictRows = [];
@@ -750,9 +761,7 @@ export class TourScheduling extends Component {
                 resource.company_id?.[0] === companyId
         );
 
-        const existing = kind === "driver"
-            ? schedule.driver_id
-            : schedule.vehicle_id;
+        const existing = schedule[ASSIGNMENTS[kind]];
 
         if (
             existing &&
@@ -779,6 +788,14 @@ export class TourScheduling extends Component {
         return this.resourceOptions("vehicle");
     }
 
+    get guides() {
+        return this.resourceOptions("guide");
+    }
+
+    changeGuide(event) {
+        this.state.guideId = event.target.value;
+    }
+
     changeDriver(event) {
         this.state.driverId = event.target.value;
     }
@@ -788,39 +805,20 @@ export class TourScheduling extends Component {
     }
 
     get hasPendingChanges() {
-        const schedule = this.selectedDeparture;
-
-        if (!schedule) {
-            return false;
-        }
-
-        return (
-            this.state.driverId !==
-                String(schedule.driver_id?.[0] || "") ||
-
-            this.state.vehicleId !==
-                String(schedule.vehicle_id?.[0] || "")
-        );
+        return Object.keys(this.assignmentValues()).length > 0;
     }
 
     assignmentValues() {
         const schedule = this.selectedDeparture;
-
-        if (!schedule) {
-            return {};
-        }
-
         const values = {};
 
-        const driver = Number(this.state.driverId) || false;
-        const vehicle = Number(this.state.vehicleId) || false;
-
-        if (driver !== (schedule.driver_id?.[0] || false)) {
-            values.driver_id = driver;
-        }
-
-        if (vehicle !== (schedule.vehicle_id?.[0] || false)) {
-            values.vehicle_id = vehicle;
+        if (schedule) {
+            for (const [kind, field] of Object.entries(ASSIGNMENTS)) {
+                const selected = Number(this.state[kind + "Id"]) || false;
+                if (selected !== (schedule[field]?.[0] || false)) {
+                    values[field] = selected;
+                }
+            }
         }
 
         return values;
@@ -850,6 +848,7 @@ export class TourScheduling extends Component {
                 [
                     ["id", "!=", schedule.id],
                     ["state", "=", "published"],
+                    ["company_id", "=", schedule.company_id[0]],
 
                     [
                         "start_datetime",
@@ -867,6 +866,7 @@ export class TourScheduling extends Component {
                     "id",
                     "name",
                     "driver_id",
+                    "guide_id",
                     "vehicle_id",
                     "start_datetime",
                     "end_datetime",
@@ -900,9 +900,7 @@ export class TourScheduling extends Component {
             return null;
         }
 
-        const field = kind === "driver"
-            ? "driver_id"
-            : "vehicle_id";
+        const field = ASSIGNMENTS[kind];
 
         return this.state.conflictRows.find(
             schedule => schedule[field]?.[0] === id
@@ -971,38 +969,16 @@ export class TourScheduling extends Component {
         );
     }
 
+    get guideStatus() {
+        return this.resourceStatus("guide", this.state.guideId);
+    }
+
     get selectedConflicts() {
-        const conflicts = [];
-
-        const driverConflict = this.resourceConflict(
-            "driver",
-            this.state.driverId
-        );
-
-        const vehicleConflict = this.resourceConflict(
-            "vehicle",
-            this.state.vehicleId
-        );
-
-        if (driverConflict) {
-            conflicts.push({
-                key: "driver",
-                type: "Driver",
-                departure: driverConflict.name,
-                time: this.eventTime(driverConflict),
-            });
-        }
-
-        if (vehicleConflict) {
-            conflicts.push({
-                key: "vehicle",
-                type: "Vehicle",
-                departure: vehicleConflict.name,
-                time: this.eventTime(vehicleConflict),
-            });
-        }
-
-        return conflicts;
+        return this.state.conflictRows.map(schedule => ({
+            key: schedule.id,
+            departure: schedule.name,
+            time: this.eventTime(schedule),
+        }));
     }
 
     // =========================================================
@@ -1090,14 +1066,11 @@ export class TourScheduling extends Component {
         this.state.saving = true;
 
         try {
-            await this.orm.write(
-                SCHEDULE_MODEL,
-                [schedule.id],
-                {
-                    ...this.assignmentValues(),
-                    state: "published",
-                }
-            );
+            const values = this.assignmentValues();
+            if (Object.keys(values).length) {
+                await this.orm.write(SCHEDULE_MODEL, [schedule.id], values);
+            }
+            await this.orm.call(SCHEDULE_MODEL, "action_publish", [[schedule.id]]);
 
             this.notification.add(
                 "Departure published successfully.",

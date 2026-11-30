@@ -3,6 +3,7 @@
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { user } from "@web/core/user";
 import {
     deserializeDateTime,
     serializeDateTime,
@@ -65,6 +66,8 @@ export class CreateBooking extends Component {
             loading: true,
             busy: false,
             error: "",
+            isManager: false,
+            isOperationsStaff: false,
 
             companyId: false,
             companyName: "",
@@ -106,7 +109,15 @@ export class CreateBooking extends Component {
 
         });
 
-        onWillStart(() => this.initialize());
+        onWillStart(async () => {
+            const [manager, operations] = await Promise.all([
+                user.hasGroup("tour_operator_booking.group_tour_manager").catch(() => false),
+                user.hasGroup("tour_operator_booking.group_operations_staff").catch(() => false),
+                this.initialize(),
+            ]);
+            this.state.isManager = manager;
+            this.state.isOperationsStaff = operations;
+        });
     }
 
     // =====================================================

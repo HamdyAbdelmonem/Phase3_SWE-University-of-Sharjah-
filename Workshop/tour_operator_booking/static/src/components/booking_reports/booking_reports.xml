@@ -112,14 +112,23 @@
                         </p>
                     </div>
 
-                    <button class="br_primary_btn"
-                            t-on-click="loadReports"
-                            t-att-disabled="state.loading">
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button class="btn btn-secondary" t-on-click="openDateRangeSummary">
+                            Confirmed Totals
+                        </button>
+                        <button class="btn btn-secondary" t-on-click="printAllBookings"
+                                t-att-disabled="state.loading || !state.bookings.length">
+                            All Bookings Summary PDF
+                        </button>
+                        <button class="br_primary_btn"
+                                t-on-click="loadReports"
+                                t-att-disabled="state.loading">
 
-                        <i class="fa fa-refresh"/>
-                        Refresh Report
+                            <i class="fa fa-refresh"/>
+                            Refresh Report
 
-                    </button>
+                        </button>
+                    </div>
 
                 </div>
 

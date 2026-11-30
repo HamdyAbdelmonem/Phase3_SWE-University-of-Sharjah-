@@ -587,6 +587,7 @@
                                 <option value="driver">
                                     Drivers
                                 </option>
+                                <option value="guide">Tour Guides</option>
 
                             </select>
 
@@ -645,7 +646,7 @@
                             <!-- VEHICLE FLEET              -->
                             <!-- ========================== -->
 
-                            <section t-if="state.kindFilter !== 'driver'"
+                            <section t-if="state.kindFilter === 'all' || state.kindFilter === 'vehicle'"
                                      class="rm_panel rm_fleet_panel">
 
                                 <div class="rm_panel_header">
@@ -818,7 +819,7 @@
                             <!-- DRIVER MANAGEMENT          -->
                             <!-- ========================== -->
 
-                            <section t-if="state.kindFilter !== 'vehicle'"
+                            <section t-foreach="staffResourceGroups" t-as="staff" t-key="staff.kind"
                                      class="rm_panel rm_drivers_panel">
 
                                 <div class="rm_panel_header">
@@ -829,15 +830,15 @@
 
                                             <i class="fa fa-users"/>
 
-                                            Driver Management
+                                            <t t-esc="staff.label"/> Management
 
                                         </h3>
 
                                         <p>
 
-                                            <t t-esc="filteredDrivers.length"/>
+                                            <t t-esc="staff.resources.length"/>
 
-                                            matching drivers
+                                            matching resources
 
                                         </p>
 
@@ -846,12 +847,12 @@
                                     <button t-if="state.canAccessOperations"
                                             type="button"
                                             class="rm_secondary_btn"
-                                            t-on-click="newDriver"
+                                            t-on-click="() => this.openNewResource(staff.kind)"
                                             t-att-disabled="state.saving">
 
                                         <i class="fa fa-plus"/>
 
-                                        Add Driver
+                                        Add <t t-esc="staff.label"/>
 
                                     </button>
 
@@ -860,10 +861,10 @@
 
                                 <!-- DRIVER CARDS -->
 
-                                <div t-if="filteredDrivers.length"
+                                <div t-if="staff.resources.length"
                                      class="rm_resource_grid">
 
-                                    <article t-foreach="filteredDrivers"
+                                    <article t-foreach="staff.resources"
                                              t-as="driver"
                                              t-key="driver.id"
                                              t-attf-class="rm_resource_card rm_driver_card {{state.selectedResourceId === driver.id ? 'selected' : ''}}">
@@ -890,7 +891,7 @@
 
                                             <span class="rm_resource_type">
 
-                                                TOUR DRIVER
+                                                <t t-esc="staff.label"/>
 
                                             </span>
 
@@ -931,8 +932,8 @@
                                                 <button t-if="state.canAccessOperations"
                                                         type="button"
                                                         class="rm_icon_btn"
-                                                        title="Edit Driver"
-                                                        aria-label="Edit Driver"
+                                                        t-att-title="'Edit ' + staff.label"
+                                                        t-att-aria-label="'Edit ' + staff.label"
                                                         t-on-click="() => this.editResource(driver.id)"
                                                         t-att-disabled="state.saving">
 
@@ -962,23 +963,23 @@
 
                                     <h4>
 
-                                        No drivers found
+                                        No matching resources
 
                                     </h4>
 
                                     <p>
-                                        Add a tour driver or
+                                        Add a resource or
                                         adjust your search filters.
                                     </p>
 
                                     <button t-if="state.canAccessOperations"
                                             type="button"
                                             class="rm_primary_btn"
-                                            t-on-click="newDriver">
+                                            t-on-click="() => this.openNewResource(staff.kind)">
 
                                         <i class="fa fa-plus"/>
 
-                                        Add Driver
+                                        Add <t t-esc="staff.label"/>
 
                                     </button>
 
@@ -1361,12 +1362,12 @@
 
                         <div class="rm_directory_split">
 
-                            <t t-foreach="['driver', 'vehicle']"
+                            <t t-foreach="['driver', 'guide', 'vehicle']"
                                t-as="directoryKind"
                                t-key="directoryKind">
 
                                 <t t-set="directoryItems"
-                                   t-value="directoryKind === 'driver' ? filteredDrivers : filteredVehicles"/>
+                                   t-value="resourcesOfKind(directoryKind)"/>
 
                                 <div t-attf-class="rm_directory_group rm_directory_{{directoryKind}}">
 
@@ -1376,9 +1377,9 @@
 
                                         <h3>
 
-                                            <i t-att-class="directoryKind === 'driver' ? 'fa fa-users' : 'fa fa-car'"/>
+                                            <i t-att-class="directoryKind === 'vehicle' ? 'fa fa-car' : 'fa fa-users'"/>
 
-                                            <t t-esc="directoryKind === 'driver' ? 'Drivers Directory' : 'Vehicles Directory'"/>
+                                            <t t-esc="resourceKindLabel(directoryKind) + ' Directory'"/>
 
                                         </h3>
 
@@ -1386,7 +1387,7 @@
 
                                             <t t-esc="directoryItems.length"/>
 
-                                            <t t-esc="directoryKind === 'driver' ? ' matching drivers' : ' matching vehicles'"/>
+                                            <t t-esc="' matching resources'"/>
 
                                         </p>
 
@@ -1401,7 +1402,7 @@
                                             <thead>
                                                 <tr>
 
-                                                    <th t-esc="directoryKind === 'driver' ? 'Driver Name' : 'Vehicle Name'"/>
+                                                    <th t-esc="resourceKindLabel(directoryKind) + ' Name'"/>
 
                                                     <th>Company</th>
 
@@ -1658,6 +1659,7 @@
                                         Driver
 
                                     </option>
+                                    <option value="guide">Tour Guide</option>
 
                                 </select>
 
@@ -1683,6 +1685,12 @@
 
                             </div>
 
+
+                            <div t-if="state.formKind === 'vehicle'" class="rm_field">
+                                <label for="rm_vehicle_capacity">Vehicle Capacity</label>
+                                <input id="rm_vehicle_capacity" type="number" min="0" step="1"
+                                       t-model.number="state.formCapacity" t-att-disabled="state.saving"/>
+                            </div>
 
                             <!-- CREATION INFORMATION -->
 
@@ -1720,7 +1728,7 @@
 
                                     <p>
 
-                                        You can update the resource name.
+                                        You can update the name and, for vehicles, the capacity.
                                         The existing resource type
                                         and company cannot be changed.
 

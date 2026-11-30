@@ -123,6 +123,18 @@ class TourSchedule(models.Model):
             )
             self.invalidate_recordset()
 
+    def _lock_publication(self, companies):
+        if companies:
+            # A row update makes concurrent requests with an old snapshot retry.
+            self.env.cr.execute(
+                "UPDATE res_company SET tour_schedule_revision = "
+                "COALESCE(tour_schedule_revision, 0) + 1 "
+                "WHERE id IN (SELECT id FROM res_company WHERE id IN %s "
+                "ORDER BY id FOR UPDATE)",
+                [tuple(sorted(companies.ids))],
+            )
+            companies.invalidate_recordset(["tour_schedule_revision"], flush=False)
+
     def _assigned_resources(self):
         return (
             self.mapped("driver_id")
@@ -188,21 +200,20 @@ class TourSchedule(models.Model):
                     )
                 )
 
-            duplicate_tour = self.sudo().search_count(
+            overlaps = self.sudo().search(
                 [
                     ("id", "!=", schedule.id),
                     ("state", "=", "published"),
-                    ("package_id", "=", schedule.package_id.id),
+                    ("company_id", "=", schedule.company_id.id),
                     ("start_datetime", "<", schedule.end_datetime),
                     ("end_datetime", ">", schedule.start_datetime),
                 ],
-                limit=1,
             )
-            if duplicate_tour:
+            if not overlaps:
+                continue
+            if schedule.package_id in overlaps.package_id:
                 raise ValidationError(
-                    _(
-                        "This tour package already has an overlapping published departure."
-                    )
+                    _("This tour package already has an overlapping published departure.")
                 )
 
             for field_name, label in (
@@ -210,18 +221,7 @@ class TourSchedule(models.Model):
                 ("guide_id", _("tour guide")),
                 ("vehicle_id", _("vehicle")),
             ):
-                resource = schedule[field_name]
-                conflict = self.sudo().search_count(
-                    [
-                        ("id", "!=", schedule.id),
-                        ("state", "=", "published"),
-                        (field_name, "=", resource.id),
-                        ("start_datetime", "<", schedule.end_datetime),
-                        ("end_datetime", ">", schedule.start_datetime),
-                    ],
-                    limit=1,
-                )
-                if conflict:
+                if schedule[field_name] in overlaps.mapped(field_name):
                     raise ValidationError(
                         _(
                             "The selected %(resource)s is already assigned "
@@ -229,12 +229,16 @@ class TourSchedule(models.Model):
                             resource=label,
                         )
                     )
+            raise ValidationError(
+                _("Another tour is already published during this time. Choose a different time.")
+            )
 
     @api.constrains("capacity", "start_datetime", "end_datetime", "state")
     def _check_details(self):
         self._validate_schedule_details()
 
     @api.constrains(
+        "company_id",
         "package_id",
         "driver_id",
         "guide_id",
@@ -248,6 +252,7 @@ class TourSchedule(models.Model):
         self._validate_resource_types()
         published = self.filtered(lambda schedule: schedule.state == "published")
         if published:
+            published._lock_publication(published.company_id)
             published._assigned_resources()._lock_assignments()
             published._validate_publish_requirements()
 
@@ -279,21 +284,9 @@ class TourSchedule(models.Model):
         if self.state != "draft":
             return True
 
-        resources = self._assigned_resources()
-        resources._lock_assignments()
-        self._validate_schedule_details()
-        self._validate_resource_types()
-
-        # Validate using the intended published state before the write.
-        self.flush_recordset()
-        self.env.cr.execute(
-            "SELECT id FROM tour_operator_schedule WHERE id = %s FOR UPDATE",
-            [self.id],
-        )
-        self.invalidate_recordset()
-        self._validate_publish_requirements()
-
-        return super(TourSchedule, self).write(
+        # The write locks publication before locking the departure and validates
+        # the resulting published state in the assignment constraint.
+        return self.write(
             {
                 "state": "published",
                 "scheduled_at": fields.Datetime.now(),
@@ -305,11 +298,7 @@ class TourSchedule(models.Model):
         self.ensure_one()
         self._require_operations_staff()
         self.check_access("write")
-        if self.booking_ids.filtered(lambda booking: booking.state == "confirmed"):
-            raise ValidationError(
-                _("A departure with confirmed bookings cannot be returned to draft.")
-            )
-        return super(TourSchedule, self).write(
+        return self.write(
             {
                 "state": "draft",
                 "scheduled_at": False,
@@ -319,6 +308,13 @@ class TourSchedule(models.Model):
 
     def write(self, vals):
         self.check_access("write")
+        published = self.filtered(lambda schedule: schedule.state == "published")
+        companies = (
+            self.company_id if vals.get("state") == "published" else published.company_id
+        )
+        if companies and vals.get("company_id"):
+            companies |= self.env["res.company"].browse(vals["company_id"])
+        self._lock_publication(companies)
         self._lock_capacity()
 
         booked = self.env["tour.operator.booking"].sudo().search(
@@ -352,7 +348,4 @@ class TourSchedule(models.Model):
                         _("Capacity cannot be less than the confirmed guest count.")
                     )
 
-        result = super().write(vals)
-        if vals.get("state") == "published":
-            self._validate_publish_requirements()
-        return result
+        return super().write(vals)

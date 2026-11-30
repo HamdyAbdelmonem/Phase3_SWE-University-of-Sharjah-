@@ -103,6 +103,36 @@ class TestScheduleTour(TransactionCase):
         with self.assertRaises(ValidationError):
             second.action_publish()
 
+    def test_overlapping_different_package_is_rejected(self):
+        first = self._draft()
+        first.action_publish()
+        package = self.package.copy({"name": "Museum Tour"})
+        resources = self.env["tour.operator.resource"].with_user(self.ops)
+        driver, guide, vehicle = resources.create([
+            {"name": "Museum driver", "kind": "driver"},
+            {"name": "Museum guide", "kind": "guide"},
+            {"name": "Museum bus", "kind": "vehicle", "vehicle_capacity": 12},
+        ])
+        second = self._draft(
+            name="Museum Departure",
+            package_id=package.id,
+            driver_id=driver.id,
+            guide_id=guide.id,
+            vehicle_id=vehicle.id,
+            start_datetime=self.start + timedelta(hours=1),
+            end_datetime=self.start + timedelta(hours=5),
+        )
+        with self.assertRaisesRegex(ValidationError, "Another tour is already published"), self.env.cr.savepoint():
+            second.action_publish()
+        self.assertEqual(second.state, "draft")
+
+        second.write({
+            "start_datetime": first.end_datetime,
+            "end_datetime": first.end_datetime + timedelta(hours=2),
+        })
+        second.action_publish()
+        self.assertEqual(second.state, "published")
+
     def test_guide_overlap_is_rejected(self):
         first = self._draft()
         first.action_publish()

@@ -30,7 +30,8 @@
 
                 <nav class="cb_navigation">
 
-                    <button type="button"
+                    <button t-if="state.isManager"
+                            type="button"
                             class="cb_nav"
                             t-on-click="openDashboard"
                             t-att-disabled="state.busy">
@@ -50,7 +51,8 @@
 
                     </button>
 
-                    <button type="button"
+                    <button t-if="state.isOperationsStaff"
+                            type="button"
                             class="cb_nav"
                             t-on-click="openPackages"
                             t-att-disabled="state.busy">
@@ -60,7 +62,8 @@
 
                     </button>
 
-                    <button type="button"
+                    <button t-if="state.isOperationsStaff"
+                            type="button"
                             class="cb_nav"
                             t-on-click="openResources"
                             t-att-disabled="state.busy">
@@ -70,7 +73,8 @@
 
                     </button>
 
-                    <button type="button"
+                    <button t-if="state.isOperationsStaff"
+                            type="button"
                             class="cb_nav"
                             t-on-click="openOperations"
                             t-att-disabled="state.busy">
@@ -80,7 +84,8 @@
 
                     </button>
 
-                    <button type="button"
+                    <button t-if="state.isManager"
+                            type="button"
                             class="cb_nav"
                             t-on-click="openReports"
                             t-att-disabled="state.busy">

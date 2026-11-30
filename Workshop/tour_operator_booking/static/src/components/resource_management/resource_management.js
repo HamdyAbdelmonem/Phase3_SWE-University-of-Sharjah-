@@ -19,6 +19,7 @@ const RESOURCE_FIELDS = [
     "name",
     "kind",
     "company_id",
+    "vehicle_capacity",
 ];
 
 const SCHEDULE_FIELDS = [
@@ -27,6 +28,7 @@ const SCHEDULE_FIELDS = [
     "package_id",
     "company_id",
     "driver_id",
+    "guide_id",
     "vehicle_id",
     "start_datetime",
     "end_datetime",
@@ -78,6 +80,7 @@ export class ResourceManagement extends Component {
 
             formName: "",
             formKind: "vehicle",
+            formCapacity: 0,
 
             canAccessBookings: false,
             canAccessDashboard: false,
@@ -242,7 +245,8 @@ export class ResourceManagement extends Component {
                             serializeDateTime(start),
                         ],
 
-                        "|",
+                        "|", "|",
+                        ["guide_id", "in", resourceIds],
 
                         [
                             "driver_id",
@@ -369,24 +373,8 @@ export class ResourceManagement extends Component {
             return [];
         }
 
-        return this.state.schedules.filter(schedule => {
-
-            if (resource.kind === "driver") {
-                return (
-                    schedule.driver_id &&
-                    schedule.driver_id[0] === resource.id
-                );
-            }
-
-            if (resource.kind === "vehicle") {
-                return (
-                    schedule.vehicle_id &&
-                    schedule.vehicle_id[0] === resource.id
-                );
-            }
-
-            return false;
-        });
+        const field = resource.kind + "_id";
+        return this.state.schedules.filter(schedule => schedule[field]?.[0] === resource.id);
     }
 
     isAssigned(resource) {
@@ -525,10 +513,18 @@ export class ResourceManagement extends Component {
         );
     }
 
-    get filteredDrivers() {
-        return this.filteredResources.filter(
-            resource => resource.kind === "driver"
-        );
+    resourcesOfKind(kind) {
+        return this.filteredResources.filter(resource => resource.kind === kind);
+    }
+
+    get staffResourceGroups() {
+        return ["driver", "guide"]
+            .filter(kind => this.state.kindFilter === "all" || this.state.kindFilter === kind)
+            .map(kind => ({
+                kind,
+                label: this.resourceKindLabel(kind),
+                resources: this.resourcesOfKind(kind),
+            }));
     }
 
     setKindFilter(kind) {
@@ -591,10 +587,8 @@ export class ResourceManagement extends Component {
 
         this.state.formName = "";
 
-        this.state.formKind =
-            kind === "driver"
-                ? "driver"
-                : "vehicle";
+        this.state.formKind = kind;
+        this.state.formCapacity = 0;
 
         this.state.formError = "";
         this.state.showResourceForm = true;
@@ -633,6 +627,7 @@ export class ResourceManagement extends Component {
         this.state.editingResourceId = resource.id;
         this.state.formName = resource.name;
         this.state.formKind = resource.kind;
+        this.state.formCapacity = resource.vehicle_capacity || 0;
 
         this.state.formError = "";
         this.state.showResourceForm = true;
@@ -672,16 +667,14 @@ export class ResourceManagement extends Component {
             return "Edit Resource";
         }
 
-        return this.state.formKind === "driver"
-            ? "Add New Driver"
-            : "Add New Vehicle";
+        return "Add " + this.resourceKindLabel(this.state.formKind);
     }
 
     get canSaveResource() {
         return (
             !this.state.saving &&
             Boolean(this.state.formName.trim()) &&
-            ["vehicle", "driver"].includes(
+            ["vehicle", "driver", "guide"].includes(
                 this.state.formKind
             )
         );
@@ -710,7 +703,7 @@ export class ResourceManagement extends Component {
             return;
         }
 
-        if (!["vehicle", "driver"].includes(kind)) {
+        if (!["vehicle", "driver", "guide"].includes(kind)) {
             this.state.formError =
                 "Please choose a valid resource type.";
             return;
@@ -720,6 +713,16 @@ export class ResourceManagement extends Component {
             this.state.formError =
                 "Please correct the selected date range.";
             return;
+        }
+
+        const values = { name };
+        if (kind === "vehicle") {
+            const capacity = Number(this.state.formCapacity);
+            if (!Number.isInteger(capacity) || capacity < 0) {
+                this.state.formError = "Enter a whole number of seats, zero or greater.";
+                return;
+            }
+            values.vehicle_capacity = capacity;
         }
 
         this.state.saving = true;
@@ -740,9 +743,7 @@ export class ResourceManagement extends Component {
                 await this.orm.write(
                     RESOURCE_MODEL,
                     [editingId],
-                    {
-                        name: name,
-                    }
+                    values
                 );
 
                 resourceId = editingId;
@@ -755,10 +756,7 @@ export class ResourceManagement extends Component {
                 const ids = await this.orm.create(
                     RESOURCE_MODEL,
                     [
-                        {
-                            name: name,
-                            kind: kind,
-                        },
+                        { ...values, kind },
                     ]
                 );
 
@@ -839,6 +837,10 @@ export class ResourceManagement extends Component {
 
         if (kind === "driver") {
             return "Driver";
+        }
+
+        if (kind === "guide") {
+            return "Tour Guide";
         }
 
         return "Resource";

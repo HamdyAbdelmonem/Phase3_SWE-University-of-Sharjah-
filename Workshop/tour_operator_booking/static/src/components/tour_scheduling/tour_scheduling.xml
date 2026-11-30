@@ -1099,6 +1099,74 @@
 
                             </article>
 
+                            <!-- TOUR GUIDE ASSIGNMENT -->
+
+                            <article class="ts_resource_card">
+
+                                <div class="ts_resource_header">
+
+                                    <div class="ts_resource_icon purple">
+                                        <i class="fa fa-user"/>
+                                    </div>
+
+                                    <div>
+
+                                        <h4>Guide Assignment</h4>
+
+                                        <small>
+                                            Select a company guide
+                                        </small>
+
+                                    </div>
+
+                                </div>
+
+                                <label for="ts_guide">
+                                    Assigned Guide
+                                </label>
+
+                                <select id="ts_guide"
+                                        t-on-change="changeGuide"
+                                        t-att-disabled="state.saving">
+
+                                    <option value=""
+                                            t-att-selected="!state.guideId">
+
+                                        No guide assigned
+
+                                    </option>
+
+                                    <t t-foreach="guides"
+                                       t-as="guide"
+                                       t-key="guide.id">
+
+                                        <option t-att-value="guide.id"
+                                                t-att-selected="state.guideId === guide.id.toString()">
+
+                                            <t t-esc="guide.name"/>
+
+                                        </option>
+
+                                    </t>
+
+                                </select>
+
+                                <t t-set="gStatus"
+                                   t-value="guideStatus"/>
+
+                                <div t-attf-class="ts_resource_status {{gStatus.tone}}">
+
+                                    <i t-att-class="gStatus.tone === 'success' ? 'fa fa-check-circle' : gStatus.tone === 'danger' ? 'fa fa-times-circle' : 'fa fa-info-circle'"/>
+
+                                    <strong t-esc="gStatus.label"/>
+
+                                </div>
+
+                                <p class="ts_resource_description"
+                                   t-esc="gStatus.detail"/>
+
+                            </article>
+
                         </div>
 
                         <!-- ================================== -->
@@ -1145,8 +1213,7 @@
                                     </strong>
 
                                     <p>
-                                        One or more selected resources are
-                                        assigned to overlapping departures.
+                                        Another published departure overlaps this time.
                                     </p>
 
                                 </div>
@@ -1163,8 +1230,7 @@
                                 <div>
 
                                     <strong>
-                                        <t t-esc="conflict.type"/>
-                                        Conflict
+                                        Overlapping departure
                                     </strong>
 
                                     <p t-esc="conflict.departure"/>
@@ -1177,14 +1243,13 @@
 
                             <div class="ts_conflict_resolution">
 
-                                Select another resource before publishing
-                                or updating a published departure.
+                                Choose another time before publishing this departure.
 
                             </div>
 
                         </div>
 
-                        <div t-elif="state.conflictsChecked &amp;&amp; state.driverId &amp;&amp; state.vehicleId"
+                        <div t-elif="state.conflictsChecked &amp;&amp; state.driverId &amp;&amp; state.guideId &amp;&amp; state.vehicleId"
                              class="ts_alert success">
 
                             <i class="fa fa-check-circle"/>
@@ -1192,12 +1257,11 @@
                             <div>
 
                                 <strong>
-                                    No Visible Resource Conflicts
+                                    No Overlapping Departures
                                 </strong>
 
                                 <p>
-                                    No overlapping assignments were found
-                                    in accessible records.
+                                    No published departures overlap this time.
                                     Final validation is performed by Odoo.
                                 </p>
 

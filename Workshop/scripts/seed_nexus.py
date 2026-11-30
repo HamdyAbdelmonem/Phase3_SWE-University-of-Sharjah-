@@ -295,6 +295,15 @@ def generate_dataset():
 
         print("  Created:", driver.name)
 
+    guides = Resource.create([
+        {
+            "name": "Tour Guide %02d (Demo)" % (index + 1),
+            "kind": "guide",
+            "company_id": company.id,
+        }
+        for index in range(10)
+    ])
+
     # -----------------------------------------------------
     # 04. CREATE VEHICLES
     # -----------------------------------------------------
@@ -321,6 +330,7 @@ def generate_dataset():
             "name": demo_name,
             "kind": "vehicle",
             "company_id": company.id,
+            "vehicle_capacity": 30,
         })
 
         vehicles.append(vehicle)
@@ -432,7 +442,6 @@ def generate_dataset():
             "start_datetime": start_utc,
             "end_datetime": end_utc,
             "capacity": capacity,
-            "state": state,
         }
 
         if assigned:
@@ -440,33 +449,23 @@ def generate_dataset():
                 index % len(drivers)
             ].id
 
+            values["guide_id"] = guides[index % len(guides)].id
+
             values["vehicle_id"] = vehicles[
                 index % len(vehicles)
             ].id
 
         departure = Schedule.create(values)
+        if state == "published":
+            departure.action_publish()
 
         departures.append(departure)
 
         return departure
 
-    # Four historical published departures.
-    # No new bookings are attached to these.
+    # Schedule all published demo tours in the future.
 
-    for index, offset in enumerate([-10, -7, -4, -2]):
-
-        create_departure(
-            package=packages[index],
-            day_offset=offset,
-            hour=9,
-            capacity=20,
-            state="published",
-            index=index,
-        )
-
-    # Thirty-two future published departures.
-
-    for index in range(32):
+    for index in range(36):
 
         package = packages[index % len(packages)]
 
@@ -495,8 +494,7 @@ def generate_dataset():
             hour=hour,
             capacity=capacity,
             state="published",
-            index=index + 4,
-            assigned=index < 29,
+            index=index,
         )
 
         future_departures.append(departure)
@@ -516,8 +514,7 @@ def generate_dataset():
         )
 
     print("  Total new departures:", len(departures))
-    print("  Historical published: 4")
-    print("  Future published: 32")
+    print("  Future published:", len(future_departures))
     print("  Draft departures: 4")
 
     # -----------------------------------------------------
@@ -757,6 +754,7 @@ def generate_dataset():
     print("New customers:        ", len(customers))
     print("New drivers:          ", len(drivers))
     print("New vehicles:         ", len(vehicles))
+    print("New guides:           ", len(guides))
     print("New bookings:         ", len(bookings))
 
     print("\nBOOKING DISTRIBUTION")

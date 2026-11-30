@@ -97,6 +97,19 @@ export class BookingReports extends Component {
         );
     }
 
+    openDateRangeSummary() {
+        return this.action.doAction("tour_operator_booking.action_booking_report");
+    }
+
+    printAllBookings() {
+        return this.action.doAction("tour_operator_booking.action_booking_summary", {
+            additionalContext: {
+                active_model: "tour.operator.booking",
+                active_ids: this.state.bookings.map(booking => booking.id),
+            },
+        });
+    }
+
     openOperations() {
         return this.action.doAction(
             "tour_operator_booking.action_tour_scheduling_dashboard"
