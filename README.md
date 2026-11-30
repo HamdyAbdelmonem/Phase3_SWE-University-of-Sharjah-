@@ -19,6 +19,14 @@ Tour Operator Booking Suite is an Odoo 19 Community addon for scheduling tours, 
 3. Restart Odoo. Open **Apps**, search for **Tour Operator Booking Suite**, and click **Activate**. If the addon is already installed, click **Upgrade**. If the addon is missing from the list, enable developer mode and select **Update Apps List**.
 4. Assign the reviewer **Tour Operator / Manager** under **Settings → Users & Companies → Groups**. This role can demonstrate all three use cases. Open **Tour Operator** from the app menu.
 
+## Database Overview
+
+Odoo stores the tour module's records in PostgreSQL. A booking references a contact, tour package, and departure. Each departure references its package and the assigned driver, guide, and vehicle.
+
+![PostgreSQL relationships between bookings, departures, contacts, tour packages, and operational resources](docs/images/postgresql-schema-overview.png)
+
+The diagram shows the core tables and foreign keys verified in the Odoo 19 test database.
+
 ## Review the source and tests
 
 - [Odoo addon and manifest](Workshop/tour_operator_booking/)
