@@ -23,9 +23,9 @@ Tour Operator Booking Suite is an Odoo 19 Community addon for scheduling tours, 
 
 Odoo stores the tour module's records in PostgreSQL. A booking references a contact, tour package, and departure. Each departure references its package and the assigned driver, guide, and vehicle.
 
-![PostgreSQL relationships between bookings, departures, contacts, tour packages, and operational resources](docs/images/postgresql-schema-overview.png)
+![pgAdmin schema overview for the tour_booking_suite database](docs/images/postgresql-schema-overview.jpg)
 
-The diagram shows the core tables and foreign keys verified in the Odoo 19 test database.
+The screenshot shows the full `public` schema of the local `tour_booking_suite` database in pgAdmin on PostgreSQL 18.
 
 ## Review the source and tests
 
