@@ -1,30 +1,46 @@
+
 from odoo import api, models
 
-class bookingSummaryReport(models.AbstractModel):
-  _name = "report.tour_operator_booking_summary"
-  _description = "All the booking summary reports."
 
-@api.model
-def _get_report_values(self, documentID, data=None):
+class BookingSummaryReport(models.AbstractModel):
+    _name = "report.tour_operator_booking.booking_summary_document"
+    _description = "All Bookings Summary Report"
 
-  bookings = self.env["tour.operator.booking"].search([("company.id", "=", self.env.company.id)],
-  order = "id description")
+    @api.model
+    def _get_report_values(self, docids, data=None):
 
-  confirmed = bookings.filtered(lambda booking: booking.state == "confirmed")
+        bookings = self.env["tour.operator.booking"].search(
+            [("company_id", "=", self.env.company.id)],
+            order="id desc"
+        )
 
-  cancelled = bookings.filtered(lambda booking: booking.state == "cancelled")
+        confirmed = bookings.filtered(
+            lambda booking: booking.state == "confirmed"
+        )
 
-  draft = bookings.filtered(lambda booking: booking.state == "draft")
-                          
-  total_guests = sum(bookings.mapped("number_of_guests"))
+        cancelled = bookings.filtered(
+            lambda booking: booking.state == "cancelled"
+        )
 
-  confirmed_guests = sum(confirmed.mapped("number_of_guests"))
+        draft = bookings.filtered(
+            lambda booking: booking.state == "draft"
+        )
 
-  confirmed_guests = sum(confirmed.mapped("number_of_guests"))
+        total_guests = sum(bookings.mapped("number_of_guests"))
 
-  total_booking_value = sum(bookings.mapped("total_price"))
+        confirmed_guests = sum(
+            confirmed.mapped("number_of_guests")
+        )
 
-  confirmed_revenue = sum(confirmed.mapped("total_price"))
+        total_booking_value = sum(
+            float(booking.total_price or 0.0)
+            for booking in bookings
+        )
+
+        confirmed_revenue = sum(
+            float(booking.total_price or 0.0)
+            for booking in confirmed
+        )
 
         return {
             "doc_ids": bookings.ids,
@@ -43,4 +59,5 @@ def _get_report_values(self, documentID, data=None):
             "confirmed_revenue": confirmed_revenue,
 
             "company": self.env.company,
+            "currency_id": self.env.company.currency_id,
         }
